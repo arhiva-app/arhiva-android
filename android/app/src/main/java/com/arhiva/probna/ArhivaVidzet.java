@@ -263,7 +263,7 @@ public class ArhivaVidzet extends AppWidgetProvider {
             for (int k = 0; k < DOKUMENTI.length; k++) {
                 int[] ids = DOKUMENTI[k];
                 JSONObject o = k < n ? a.optJSONObject(k) : null;
-                if (o == null) { v.setViewVisibility(ids[0], k < n || n == 0 || (uzak && k >= 2) ? View.GONE : View.INVISIBLE); continue; }
+                if (o == null) { v.setViewVisibility(ids[0], k < n || n == 0 || (uzak && n <= 2 && k >= 2) ? View.GONE : View.INVISIBLE); continue; }   // v390: uzak sa 3 dokumenta — 4. nevidljiv (treći ne sme da se razvuče preko celog reda)
                 v.setViewVisibility(ids[0], View.VISIBLE);
                 v.setTextViewText(ids[2], o.optString("n"));
                 Bitmap b = sl[k];
