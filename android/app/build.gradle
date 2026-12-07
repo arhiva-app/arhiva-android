@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "com.arhiva.probna"
+    namespace = "lifearchive.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.arhiva.probna"
+        applicationId "lifearchive.app"   // B1-3 (Zoran 3.12.): trajna oznaka paketa; rezerva com.lifearchive.app ako je na Play-u zauzeta
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode = Integer.parseInt(String.valueOf(project.findProperty("arhivaVersionCode") ?: "1"))

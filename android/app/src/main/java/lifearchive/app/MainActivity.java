@@ -1,4 +1,4 @@
-package com.arhiva.probna;
+package lifearchive.app;
 
 import android.content.res.Configuration;
 import android.net.Uri;

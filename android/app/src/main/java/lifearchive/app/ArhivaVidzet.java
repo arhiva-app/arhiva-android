@@ -1,4 +1,4 @@
-package com.arhiva.probna;
+package lifearchive.app;
 
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
