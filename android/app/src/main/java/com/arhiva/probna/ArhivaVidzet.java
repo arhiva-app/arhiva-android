@@ -113,17 +113,24 @@ public class ArhivaVidzet extends AppWidgetProvider {
 
     private static void azuriraj(Context c, AppWidgetManager m, int id) {
         JSONObject d = za(podaci(c), id);
+        Bitmap[] sl = new Bitmap[DOKUMENTI.length];   // B1-2: svaka sličica se čita jednom i deli među veličinama
         RemoteViews rv;
         if (Build.VERSION.SDK_INT >= 31) {
             Map<SizeF, RemoteViews> v = new HashMap<>();
+            /* B1-2 (v389): po zvaničnoj tabeli (developer.android.com, appwidgets/layouts) 2 polja ≈ 130 dp, 3 ≈ 203, 4 ≈ 276;
+               ranija granica 180 dp je za 2 polja davala samo znak. Od 115 dp (2 polja na svakoj mreži) veći prikaz,
+               do 250 dp dokumenti po 2 u redu (uzak), od 250 dp po 4 u redu. */
             v.put(new SizeF(40f, 40f), mali(c, d, id));
-            v.put(new SizeF(180f, 100f), srednji(c, d, bezPodsetnika(d), id));   // v215: bez podsetnika srednji pokazuje dokumente
-            v.put(new SizeF(180f, 170f), srednji(c, d, true, id));
+            v.put(new SizeF(115f, 100f), srednji(c, d, bezPodsetnika(d), true, id, sl));   // v215: bez podsetnika srednji pokazuje dokumente
+            v.put(new SizeF(115f, 170f), srednji(c, d, true, true, id, sl));
+            v.put(new SizeF(250f, 100f), srednji(c, d, bezPodsetnika(d), false, id, sl));
+            v.put(new SizeF(250f, 170f), srednji(c, d, true, false, id, sl));
             rv = new RemoteViews(v);
         } else {
             Bundle o = m.getAppWidgetOptions(id);
             int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
-            rv = (w >= 180 && h >= 170) ? srednji(c, d, true, id) : (w >= 180 && h >= 100) ? srednji(c, d, bezPodsetnika(d), id) : mali(c, d, id);
+            boolean uz = w < 250;
+            rv = (w >= 115 && h >= 170) ? srednji(c, d, true, uz, id, sl) : (w >= 115 && h >= 100) ? srednji(c, d, bezPodsetnika(d), uz, id, sl) : mali(c, d, id);
         }
         m.updateAppWidget(id, rv);
     }
@@ -223,8 +230,8 @@ public class ArhivaVidzet extends AppWidgetProvider {
         return v;
     }
 
-    private static RemoteViews srednji(Context c, JSONObject d, boolean veliki, int id) {
-        RemoteViews v = new RemoteViews(c.getPackageName(), veliki ? R.layout.vidzet_veliki : R.layout.vidzet_srednji);
+    private static RemoteViews srednji(Context c, JSONObject d, boolean veliki, boolean uzak, int id, Bitmap[] sl) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), veliki ? (uzak ? R.layout.vidzet_uzak : R.layout.vidzet_veliki) : R.layout.vidzet_srednji);
         v.setTextViewText(R.id.vz_naslov, txt(d, "title", "Life Archive"));
         v.setOnClickPendingIntent(R.id.vz_koren, prozor(c, id));
         JSONArray r = rokovi(d);
@@ -256,21 +263,23 @@ public class ArhivaVidzet extends AppWidgetProvider {
             for (int k = 0; k < DOKUMENTI.length; k++) {
                 int[] ids = DOKUMENTI[k];
                 JSONObject o = k < n ? a.optJSONObject(k) : null;
-                if (o == null) { v.setViewVisibility(ids[0], k < n || n == 0 ? View.GONE : View.INVISIBLE); continue; }
+                if (o == null) { v.setViewVisibility(ids[0], k < n || n == 0 || (uzak && k >= 2) ? View.GONE : View.INVISIBLE); continue; }
                 v.setViewVisibility(ids[0], View.VISIBLE);
                 v.setTextViewText(ids[2], o.optString("n"));
-                Bitmap b = null;
-                try {
+                Bitmap b = sl[k];
+                if (b == null) try {
                     File f = slika(c, d.optString("_f", "d"), k);
                     if (f.exists()) {   // v216: sličice su sada 420 px (za prozor); vidžetu je dovoljna polovina (manji paket)
                         BitmapFactory.Options op = new BitmapFactory.Options(); op.inSampleSize = 2;
                         b = BitmapFactory.decodeFile(f.getAbsolutePath(), op);
                     }
                 } catch (Exception e) { b = null; }
+                sl[k] = b;
                 if (b != null) v.setImageViewBitmap(ids[1], b); else v.setImageViewResource(ids[1], R.mipmap.ic_launcher);
                 v.setOnClickPendingIntent(ids[0], otvori(c, o.optString("id", "-"), kod(id, 20 + k)));
             }
             v.setViewVisibility(R.id.vz_dok_red, n > 0 ? View.VISIBLE : View.GONE);
+            if (uzak) v.setViewVisibility(R.id.vz_dok_red2, n > 2 ? View.VISIBLE : View.GONE);   // B1-2: drugi red samo za 3. i 4. dokument
             v.setViewVisibility(R.id.vz_dok_prazno, n > 0 ? View.GONE : View.VISIBLE);
             v.setTextViewText(R.id.vz_dok_prazno, txt(d, "noDocs", "Dokument dodaješ u Life Archive: Prečica → Na vidžetu."));
         }

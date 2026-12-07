@@ -71,7 +71,7 @@
         <!-- v214 vidžet na početnom ekranu (AppWidgetProvider) -->
         <receiver
             android:name=".ArhivaVidzet"
-            android:label="Arhiva"
+            android:label="Life Archive"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
