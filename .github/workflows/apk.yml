@@ -52,6 +52,13 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --console=plain -ParhivaVersionCode=${{ github.run_number }} -ParhivaVersionName=0.1.${{ github.run_number }} 2>&1 | tee -a "$GITHUB_WORKSPACE/gradle.log"
           cp app/build/outputs/apk/debug/app-debug.apk ../Arhiva-probna.apk
+      - name: APK sa radne grane (za proveru sadrzaja, 3 dana)
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-radna
+          path: Arhiva-probna.apk
+          retention-days: 3
       - name: Greska u granu dnevnik (za citanje)
         if: failure()
         run: |
