@@ -2,10 +2,6 @@
   "appId": "lifearchive.app",
   "appName": "Life Archive",
   "webDir": "www",
-  "server": {
-    "url": "https://arhiva-app.github.io/arhiva/",
-    "cleartext": false
-  },
   "plugins": {
     "LocalNotifications": {
       "smallIcon": "ic_stat_arhiva",
