@@ -85,7 +85,8 @@ public class PrecicaPlugin extends Plugin {
         boolean ima = false;
         try {
             ShortcutManager sm = getContext().getSystemService(ShortcutManager.class);
-            if (sm != null) for (ShortcutInfo s : sm.getPinnedShortcuts()) if (("s:" + id).equals(s.getId())) { ima = true; break; }
+            String kl = (call.getBoolean("album", false) ? "a:" : "s:") + id;   // v411
+            if (sm != null) for (ShortcutInfo s : sm.getPinnedShortcuts()) if (kl.equals(s.getId())) { ima = true; break; }
         } catch (Exception e) { r.put("proveriva", false); call.resolve(r); return; }
         r.put("proveriva", true);
         r.put("ima", ima);
@@ -110,11 +111,12 @@ public class PrecicaPlugin extends Plugin {
         Context c = getContext();
         String id = call.getString("id");
         if (id == null || id.isEmpty()) { call.reject("NEMA_ID"); return; }
+        boolean alb = call.getBoolean("album", false);   // v411: prečica za ceo album (ključ „a:“, vrsta „album“)
         JSObject r = new JSObject();
         if (!ShortcutManagerCompat.isRequestPinShortcutSupported(c)) { r.put("podrzano", false); call.resolve(r); return; }
         try {
             boolean ok = ShortcutManagerCompat.requestPinShortcut(c,
-                gradi(c, "s:" + id, id, "precica", call.getString("naziv", ""), call.getString("slika"), 0, call.getString("f", "")), null);
+                gradi(c, (alb ? "a:" : "s:") + id, id, alb ? "album" : "precica", call.getString("naziv", ""), call.getString("slika"), 0, call.getString("f", "")), null);
             r.put("podrzano", true);
             r.put("ok", ok);
             call.resolve(r);
@@ -155,9 +157,11 @@ public class PrecicaPlugin extends Plugin {
             if (Build.VERSION.SDK_INT >= 26) {
                 ShortcutManager sm = getContext().getSystemService(ShortcutManager.class);
                 if (sm != null) for (ShortcutInfo s : sm.getPinnedShortcuts()) {
-                    if (!s.getId().startsWith("s:")) continue;
+                    boolean alb = s.getId().startsWith("a:");   // v411: i prečice albuma
+                    if (!alb && !s.getId().startsWith("s:")) continue;
                     JSObject o = new JSObject();
                     o.put("id", s.getId().substring(2));
+                    o.put("album", alb);
                     o.put("naziv", s.getShortLabel() != null ? s.getShortLabel().toString() : "");
                     PersistableBundle x = s.getExtras();
                     o.put("f", x != null ? x.getString("f", "") : "");
@@ -186,14 +190,19 @@ public class PrecicaPlugin extends Plugin {
                 JSONObject o = osv.getJSONObject(k);
                 String id = o.optString("id", "");
                 if (id.isEmpty()) continue;
-                ids.add("s:" + id);
-                nove.add(gradi(c, "s:" + id, id, "precica", o.optString("naziv", ""), o.optString("slika", null), 0, o.optString("f", "")).toShortcutInfo());
+                boolean alb = o.optBoolean("album", false);   // v411
+                ids.add((alb ? "a:" : "s:") + id);
+                nove.add(gradi(c, (alb ? "a:" : "s:") + id, id, alb ? "album" : "precica", o.optString("naziv", ""), o.optString("slika", null), 0, o.optString("f", "")).toShortcutInfo());
             }
             if (!ids.isEmpty()) { sm.enableShortcuts(ids); sm.updateShortcuts(nove); }   // vraćen iz korpe / kopije: prvo uključi, pa osveži
             JSArray ug = call.getArray("ugasi", new JSArray());
             List<String> gasi = new ArrayList<>();
             for (int k = 0; k < ug.length(); k++) { String id = ug.getString(k); if (id != null && !id.isEmpty()) gasi.add("s:" + id); }
             if (!gasi.isEmpty()) sm.disableShortcuts(gasi, call.getString("poruka", ""));
+            JSArray ugA = call.getArray("ugasiAlbume", new JSArray());   // v411: obrisan album — svoja poruka
+            List<String> gasiA = new ArrayList<>();
+            for (int k = 0; k < ugA.length(); k++) { String id = ugA.getString(k); if (id != null && !id.isEmpty()) gasiA.add("a:" + id); }
+            if (!gasiA.isEmpty()) sm.disableShortcuts(gasiA, call.getString("porukaAlbum", ""));
             call.resolve();
         } catch (Exception e) {
             call.reject("USKLADI: " + e.getMessage());
