@@ -9,6 +9,7 @@ import android.provider.Settings;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Build;
+import android.os.PersistableBundle;
 import android.util.Base64;
 import androidx.core.content.pm.ShortcutInfoCompat;
 import androidx.core.content.pm.ShortcutManagerCompat;
@@ -113,7 +114,7 @@ public class PrecicaPlugin extends Plugin {
         if (!ShortcutManagerCompat.isRequestPinShortcutSupported(c)) { r.put("podrzano", false); call.resolve(r); return; }
         try {
             boolean ok = ShortcutManagerCompat.requestPinShortcut(c,
-                gradi(c, "s:" + id, id, "precica", call.getString("naziv", ""), call.getString("slika"), 0), null);
+                gradi(c, "s:" + id, id, "precica", call.getString("naziv", ""), call.getString("slika"), 0, call.getString("f", "")), null);
             r.put("podrzano", true);
             r.put("ok", ok);
             call.resolve(r);
@@ -133,7 +134,7 @@ public class PrecicaPlugin extends Plugin {
                 JSONObject o = lista.getJSONObject(k);
                 String id = o.optString("id", "");
                 if (id.isEmpty()) continue;
-                sve.add(gradi(c, "p:" + id, id, "poslednji", o.optString("naziv", ""), o.optString("slika", null), k));
+                sve.add(gradi(c, "p:" + id, id, "poslednji", o.optString("naziv", ""), o.optString("slika", null), k, null));
             }
             if (sve.isEmpty()) ShortcutManagerCompat.removeAllDynamicShortcuts(c);
             else ShortcutManagerCompat.setDynamicShortcuts(c, sve);
@@ -143,7 +144,63 @@ public class PrecicaPlugin extends Plugin {
         }
     }
 
-    private static ShortcutInfoCompat gradi(Context c, String kljuc, String id, String vrsta, String naziv, String slika, int rang) {
+    /* v410 (D1 N5): prečice na početnom ekranu prate Arhivu (zvanično: developer.android.com „Manage shortcuts“ —
+       updateShortcuts za prikvačene, disableShortcuts sa porukom, enableShortcuts). prikvacene() = šta je sada na ekranu
+       (id, naziv, f = fajl prve strane iz kog je sličica, ukljucena); uskladi() = novi naziv/sličica, gašenje obrisanih. */
+    @PluginMethod
+    public void prikvacene(PluginCall call) {
+        JSObject r = new JSObject();
+        JSArray a = new JSArray();
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                ShortcutManager sm = getContext().getSystemService(ShortcutManager.class);
+                if (sm != null) for (ShortcutInfo s : sm.getPinnedShortcuts()) {
+                    if (!s.getId().startsWith("s:")) continue;
+                    JSObject o = new JSObject();
+                    o.put("id", s.getId().substring(2));
+                    o.put("naziv", s.getShortLabel() != null ? s.getShortLabel().toString() : "");
+                    PersistableBundle x = s.getExtras();
+                    o.put("f", x != null ? x.getString("f", "") : "");
+                    o.put("ukljucena", s.isEnabled());
+                    a.put(o);
+                }
+            }
+            r.put("lista", a);
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("PRIKVACENE: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void uskladi(PluginCall call) {
+        Context c = getContext();
+        if (Build.VERSION.SDK_INT < 26) { call.resolve(); return; }
+        try {
+            ShortcutManager sm = c.getSystemService(ShortcutManager.class);
+            if (sm == null) { call.resolve(); return; }
+            JSArray osv = call.getArray("osvezi", new JSArray());
+            List<String> ids = new ArrayList<>();
+            List<ShortcutInfo> nove = new ArrayList<>();
+            for (int k = 0; k < osv.length(); k++) {
+                JSONObject o = osv.getJSONObject(k);
+                String id = o.optString("id", "");
+                if (id.isEmpty()) continue;
+                ids.add("s:" + id);
+                nove.add(gradi(c, "s:" + id, id, "precica", o.optString("naziv", ""), o.optString("slika", null), 0, o.optString("f", "")).toShortcutInfo());
+            }
+            if (!ids.isEmpty()) { sm.enableShortcuts(ids); sm.updateShortcuts(nove); }   // vraćen iz korpe / kopije: prvo uključi, pa osveži
+            JSArray ug = call.getArray("ugasi", new JSArray());
+            List<String> gasi = new ArrayList<>();
+            for (int k = 0; k < ug.length(); k++) { String id = ug.getString(k); if (id != null && !id.isEmpty()) gasi.add("s:" + id); }
+            if (!gasi.isEmpty()) sm.disableShortcuts(gasi, call.getString("poruka", ""));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("USKLADI: " + e.getMessage());
+        }
+    }
+
+    private static ShortcutInfoCompat gradi(Context c, String kljuc, String id, String vrsta, String naziv, String slika, int rang, String f) {
         Intent i = new Intent(c, MainActivity.class).setAction(Intent.ACTION_VIEW).putExtra(EXTRA, id).putExtra(VRSTA, vrsta);
         IconCompat ik = null;
         if (slika != null && !slika.isEmpty()) {
@@ -155,12 +212,13 @@ public class PrecicaPlugin extends Plugin {
         }
         if (ik == null) ik = IconCompat.createWithResource(c, R.mipmap.ic_launcher);
         String n = (naziv == null || naziv.trim().isEmpty()) ? "Life Archive" : naziv.trim();
-        return new ShortcutInfoCompat.Builder(c, kljuc)
+        ShortcutInfoCompat.Builder bl = new ShortcutInfoCompat.Builder(c, kljuc)
             .setShortLabel(n.length() > 25 ? n.substring(0, 25) : n)
             .setLongLabel(n.length() > 60 ? n.substring(0, 60) : n)
             .setIcon(ik)
             .setIntent(i)
-            .setRank(rang)
-            .build();
+            .setRank(rang);
+        if (f != null) { PersistableBundle x = new PersistableBundle(); x.putString("f", f); bl.setExtras(x); }
+        return bl.build();
     }
 }
