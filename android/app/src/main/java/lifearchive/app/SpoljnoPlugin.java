@@ -6,6 +6,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import androidx.browser.customtabs.CustomTabsIntent;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -22,6 +23,13 @@ public class SpoljnoPlugin extends Plugin {
     public void otvori(PluginCall call) {
         String url = call.getString("url", "");
         if (!url.startsWith("https://")) { call.reject("url"); return; }
+        /* v416: Custom Tab (androidx.browser) — stranica se otvara „u“ Arhivi, sa prijavom iz Chrome-a; ✕ ili Nazad vraća
+           pravo u Arhivu (v415 ACTION_VIEW je otvarao zaseban Chrome, Nazad je vodio na početni ekran telefona — Zoranova proba). */
+        try {
+            new CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(getActivity(), Uri.parse(url));
+            call.resolve();
+            return;
+        } catch (Exception e) { /* nema pregledača sa Custom Tabs → obično otvaranje */ }
         try {
             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

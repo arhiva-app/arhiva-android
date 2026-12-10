@@ -46,6 +46,7 @@ dependencies {
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation "androidx.browser:browser:1.10.0"   // v416 Custom Tab za Google AI Studio (✕/Nazad vraća u Arhivu)
     implementation "androidx.webkit:webkit:$androidxWebkitVersion"   // v266 addWebMessageListener + ArrayBuffer (Bajtovi)
     implementation "androidx.biometric:biometric:1.1.0"   // zaključavanje Arhive (otisak, lice, PIN telefona)
     implementation "com.google.android.gms:play-services-auth:22.0.0"   // v203 dozvola za Google Drive (AuthorizationClient); 22.0.0: setPrompt / izbor naloga (v278)
