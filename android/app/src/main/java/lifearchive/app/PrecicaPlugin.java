@@ -1,5 +1,15 @@
 package lifearchive.app;
 
+import android.Manifest;
+import androidx.activity.result.ActivityResult;
+import androidx.core.content.IntentCompat;
+import androidx.core.content.PackageManagerCompat;
+import androidx.core.content.UnusedAppRestrictionsConstants;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import com.google.common.util.concurrent.ListenableFuture;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ShortcutInfo;
@@ -30,7 +40,12 @@ import org.json.JSONObject;
    2) poslednji: dinamičke prečice (dugi pritisak na ikonicu Arhive) — poslednje otvorene stavke; prazan spisak ih briše.
    3) cekaj: id i vrsta prečice kojom je Arhiva otvorena (jednom; posle se briše). Dok Arhiva radi, nova prečica javlja „stavka“.
       Prečica sa početnog ekrana (vrsta „precica“) otvara stavku i kad je Arhiva zaključana (samo ta stavka; logika u Arhivi). */
-@CapacitorPlugin(name = "Precica")
+/* v413 (D1 N7, N8): dozvola za kameru (pre „Slikaj“) i mirovanje neaktivne aplikacije (hibernacija, zvanično:
+   developer.android.com „App hibernation“ — PackageManagerCompat.getUnusedAppRestrictionsStatus,
+   IntentCompat.createManageUnusedAppRestrictionsIntent, obavezno startActivityForResult). */
+@CapacitorPlugin(name = "Precica", permissions = {
+    @Permission(alias = "kamera", strings = { Manifest.permission.CAMERA })
+})
 public class PrecicaPlugin extends Plugin {
     static final String EXTRA = "arhiva_stavka", VRSTA = "arhiva_vrsta";   // vrsta: "precica" (početni ekran) | "poslednji" (ikonica)
     private String naCekanju, vrstaCekanja;
@@ -207,6 +222,55 @@ public class PrecicaPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("USKLADI: " + e.getMessage());
         }
+    }
+
+    @PluginMethod
+    public void dozvolaKamere(PluginCall call) {
+        if (getPermissionState("kamera") == PermissionState.GRANTED) { JSObject o = new JSObject(); o.put("stanje", "granted"); call.resolve(o); return; }
+        requestPermissionForAlias("kamera", call, "posleKamere");
+    }
+
+    @PermissionCallback
+    private void posleKamere(PluginCall call) {
+        JSObject o = new JSObject(); o.put("stanje", getPermissionState("kamera").toString()); call.resolve(o);
+    }
+
+    /* stanje: "iskljuceno" (korisnik isključio pauziranje), "ukljuceno" (Android će posle nekoliko meseci bez otvaranja
+       ukinuti dozvole i obaveštenja), "nema" (uređaj to nema ili greška) */
+    @PluginMethod
+    public void mirovanje(PluginCall call) {
+        try {
+            final ListenableFuture<Integer> f = PackageManagerCompat.getUnusedAppRestrictionsStatus(getContext());
+            f.addListener(() -> {
+                JSObject o = new JSObject();
+                try { o.put("stanje", mirovanjeIme(f.get())); } catch (Exception e) { o.put("stanje", "nema"); }
+                call.resolve(o);
+            }, androidx.core.content.ContextCompat.getMainExecutor(getContext()));
+        } catch (Exception e) {
+            JSObject o = new JSObject(); o.put("stanje", "nema"); call.resolve(o);
+        }
+    }
+
+    private static String mirovanjeIme(int s) {
+        if (s == UnusedAppRestrictionsConstants.DISABLED) return "iskljuceno";
+        if (s == UnusedAppRestrictionsConstants.API_30_BACKPORT || s == UnusedAppRestrictionsConstants.API_30 || s == UnusedAppRestrictionsConstants.API_31) return "ukljuceno";
+        return "nema";
+    }
+
+    @PluginMethod
+    public void mirovanjeIskljuci(PluginCall call) {
+        try {
+            Intent i = IntentCompat.createManageUnusedAppRestrictionsIntent(getContext(), getContext().getPackageName());
+            startActivityForResult(call, i, "posleMirovanja");
+        } catch (Exception e) {
+            call.reject("MIROVANJE: " + e.getMessage());
+        }
+    }
+
+    @ActivityCallback
+    private void posleMirovanja(PluginCall call, ActivityResult r) {
+        if (call == null) return;
+        mirovanje(call);
     }
 
     private static ShortcutInfoCompat gradi(Context c, String kljuc, String id, String vrsta, String naziv, String slika, int rang, String f) {
