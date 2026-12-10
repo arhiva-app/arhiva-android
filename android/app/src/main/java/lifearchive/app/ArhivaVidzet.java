@@ -172,7 +172,18 @@ public class ArhivaVidzet extends AppWidgetProvider {
 
     static String rec(JSONObject d, int n) {
         n = Math.abs(n);
-        if ("en".equals(d.optString("lang"))) return n == 1 ? "day" : "days";
+        String lang = d.optString("lang");
+        boolean slov = "sr".equals(lang) || "hr".equals(lang);
+        /* v414: reči šalje Arhiva (L.dw = [1, 2, 5] na jeziku aplikacije); ranije samo sr i en, pa je npr. nemački pisao „In 2 dana“ */
+        JSONObject L = d.optJSONObject("L");
+        JSONArray dw = L == null ? null : L.optJSONArray("dw");
+        if (dw != null && dw.length() == 3) {
+            int i = !slov ? (n == 1 ? 0 : 2)
+                : (n % 10 == 1 && n % 100 != 11) ? 0 : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? 1 : 2;
+            String w = dw.optString(i, "");
+            if (!w.isEmpty()) return w;
+        }
+        if ("en".equals(lang)) return n == 1 ? "day" : "days";
         return (n % 10 == 1 && n % 100 != 11) ? "dan" : "dana";
     }
 
