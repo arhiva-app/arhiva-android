@@ -50,6 +50,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SkenerPlugin.class);   // v315 skener dokumenata (ML Kit)
         registerPlugin(TekstPlugin.class);   // v316 tekst iz slike (ML Kit)
         registerPlugin(SlikePlugin.class);   // B1-1 fotografije kao galerija (inSampleSize, deo pri uvećanju)
+        registerPlugin(SpoljnoPlugin.class);   // v415 AI ključ: otvori AI Studio, nalepi ključ
         super.onCreate(savedInstanceState);
         // Galerija: Androidov birač fotografija umesto opšteg birača fajlova (brže, kao u Chrome-u)
         getBridge().getWebView().setWebChromeClient(new BiracSlika(getBridge(), this));
